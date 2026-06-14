@@ -1,43 +1,24 @@
-//! Adam (Adaptive Moment Estimation) optimizer
+//! Adam (Adaptive Moment Estimation) optimizer with classic coupled L2 weight decay
 
 use crate::error::Error;
-use crate::neural_network::optimizers::kernels;
-use crate::neural_network::optimizers::validation::{
-    validate_clip_norm, validate_decay_rate, validate_epsilon, validate_learning_rate,
-    validate_non_negative_finite,
-};
+use crate::neural_network::optimizers::adam_core::AdamCore;
 use crate::neural_network::traits::{Layer, Optimizer};
-
-/// Adam's per-parameter first/second moment buffers, sized lazily on first use
-#[derive(Debug, Clone, Default)]
-struct AdamParamState {
-    m: Vec<f32>,
-    v: Vec<f32>,
-}
 
 /// Adam (Adaptive Moment Estimation) optimizer
 ///
-/// Computes adaptive learning rates using estimates of first and second moments of gradients
+/// Computes adaptive learning rates from running estimates of the gradient's first and second
+/// moments, with bias correction.
+///
+/// Its `weight_decay` is **classic coupled L2 regularization**: `weight_decay * param` is added to
+/// the gradient, so the penalty flows through the moment estimates and is rescaled by the adaptive
+/// `1 / (sqrt(v_hat) + epsilon)` denominator. For *decoupled* weight decay — applied straight to
+/// the parameter, generally the better choice with adaptive optimizers — use
+/// [`AdamW`](crate::neural_network::optimizers::AdamW) instead. With `weight_decay == 0.0` the two
+/// are identical. Like the other optimizers, weight decay (when non-zero) is applied to weight
+/// tensors only, never to biases or normalization scale/shift parameters
 #[derive(Debug)]
 pub struct Adam {
-    /// Learning rate controlling the size of parameter updates
-    learning_rate: f32,
-    /// Exponential decay rate for the first moment estimates
-    beta1: f32,
-    /// Exponential decay rate for the second moment estimates
-    beta2: f32,
-    /// Small constant added for numerical stability
-    epsilon: f32,
-    /// Current timestep, incremented with each update
-    t: u64,
-    /// Per-parameter moment buffers, indexed by the order layers yield parameters each step
-    states: Vec<AdamParamState>,
-    /// Position within `states` for the parameter currently being updated; reset each `step`
-    cursor: usize,
-    /// Optional clip-by-global-norm threshold; `None` disables gradient clipping
-    clip_norm: Option<f32>,
-    /// Decoupled (AdamW-style) weight decay coefficient; `0.0` disables it
-    weight_decay: f32,
+    core: AdamCore,
 }
 
 impl Adam {
@@ -51,8 +32,8 @@ impl Adam {
     /// - `beta1` - Decay rate for the first moment estimates (typically 0.9)
     /// - `beta2` - Decay rate for the second moment estimates (typically 0.999)
     /// - `epsilon` - Small constant for numerical stability (typically 1e-8)
-    /// - `weight_decay` - Decoupled (AdamW-style) weight-decay coefficient applied directly to the
-    ///   parameters; `0.0` disables it
+    /// - `weight_decay` - Classic coupled L2 weight-decay coefficient folded into the gradient;
+    ///   `0.0` disables it. For decoupled decay use [`AdamW`](crate::neural_network::optimizers::AdamW)
     ///
     /// # Notes
     ///
@@ -73,22 +54,8 @@ impl Adam {
         epsilon: f32,
         weight_decay: f32,
     ) -> Result<Self, Error> {
-        validate_learning_rate(learning_rate)?;
-        validate_decay_rate(beta1, "beta1")?;
-        validate_decay_rate(beta2, "beta2")?;
-        validate_epsilon(epsilon)?;
-        validate_non_negative_finite(weight_decay, "weight_decay")?;
-
         Ok(Self {
-            learning_rate,
-            beta1,
-            beta2,
-            epsilon,
-            t: 0,
-            states: Vec::new(),
-            cursor: 0,
-            clip_norm: None,
-            weight_decay,
+            core: AdamCore::new(learning_rate, beta1, beta2, epsilon, weight_decay, false)?,
         })
     }
 
@@ -105,62 +72,27 @@ impl Adam {
     ///
     /// - `Result<Self, Error>` - The updated optimizer, or an error if `clip_norm` is not positive
     ///   and finite
-    pub fn with_clip_norm(mut self, clip_norm: f32) -> Result<Self, Error> {
-        validate_clip_norm(Some(clip_norm))?;
-        self.clip_norm = Some(clip_norm);
-        Ok(self)
+    pub fn with_clip_norm(self, clip_norm: f32) -> Result<Self, Error> {
+        Ok(Self {
+            core: self.core.with_clip_norm(clip_norm)?,
+        })
     }
 }
 
 impl Optimizer for Adam {
     fn clip_norm(&self) -> Option<f32> {
-        self.clip_norm
+        self.core.clip_norm()
     }
 
     fn set_learning_rate(&mut self, learning_rate: f32) {
-        self.learning_rate = learning_rate;
+        self.core.set_learning_rate(learning_rate);
     }
 
     fn step(&mut self) {
-        // Advance the timestep once per batch
-        self.t = self.t.saturating_add(1).min(i32::MAX as u64);
-        // Rewind to the first parameter
-        self.cursor = 0;
+        self.core.step();
     }
 
     fn update(&mut self, layer: &mut dyn Layer, grad_scale: f32) {
-        for pg in layer.parameters() {
-            if self.cursor >= self.states.len() {
-                self.states.push(AdamParamState {
-                    m: vec![0.0; pg.value.len()],
-                    v: vec![0.0; pg.value.len()],
-                });
-            } else if self.states[self.cursor].m.len() != pg.value.len() {
-                // Reset the moment buffers to match
-                self.states[self.cursor] = AdamParamState {
-                    m: vec![0.0; pg.value.len()],
-                    v: vec![0.0; pg.value.len()],
-                };
-            }
-            let state = &mut self.states[self.cursor];
-            let grad = kernels::scaled_grad(pg.grad, grad_scale);
-            // Decoupled (AdamW) weight decay shrinks the parameter before the adaptive step
-            // (weights only; biases and normalization gamma/beta are excluded)
-            if pg.decays {
-                kernels::apply_weight_decay(pg.value, self.learning_rate, self.weight_decay);
-            }
-            kernels::adam_step(
-                pg.value,
-                &grad,
-                &mut state.m,
-                &mut state.v,
-                self.learning_rate,
-                self.beta1,
-                self.beta2,
-                self.epsilon,
-                self.t,
-            );
-            self.cursor += 1;
-        }
+        self.core.update(layer, grad_scale);
     }
 }
