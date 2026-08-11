@@ -15,7 +15,7 @@ use crate::neural_network::traits::Layer;
 /// Common inputs include 2D tensors for dense layers and 4D tensors for convolutional layers
 ///
 /// [`Activation::ReLU`] provides the activation math. This layer only adds boundary
-/// validation and the caching required for backpropagation
+/// validation and the caching needed for backpropagation
 ///
 /// # Examples
 ///
