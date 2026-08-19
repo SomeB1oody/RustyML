@@ -5,7 +5,7 @@ use crate::neural_network::Tensor;
 use crate::neural_network::layers::TrainingParameters;
 use crate::neural_network::layers::activation::Activation;
 use crate::neural_network::layers::conv_op_helpers::{
-    DepthwiseGeometry, DepthwiseGradients, depthwise_forward_row, depthwise_item_gradients,
+    DepthwiseGeometry, depthwise_backward, depthwise_forward,
 };
 use crate::neural_network::layers::convolution::PaddingType;
 use crate::neural_network::layers::convolution::convolution_engine::{conv_backward, conv_forward};
@@ -17,10 +17,8 @@ use crate::neural_network::layers::layer_weight::{LayerWeight, SeparableConv2DLa
 use crate::neural_network::layers::shape_helpers::calculate_output_height_and_weight;
 use crate::neural_network::layers::validation::validate_weight_shape;
 use crate::neural_network::traits::{Layer, ParamGrad};
-use crate::parallel_gates::naive_conv_parallel_min_flops;
 use ndarray::{Array1, Array4};
 use ndarray_rand::{RandomExt, rand_distr::Uniform};
-use rayon::prelude::*;
 use std::borrow::Cow;
 
 /// A 2D separable convolutional layer
@@ -297,6 +295,23 @@ impl SeparableConv2D {
         }
     }
 
+    /// Checks a runtime input against the rank and the channel count the layer was built for
+    ///
+    /// The depthwise kernel is sized from the declared channel count, so an input carrying more
+    /// channels would read past the end of it. This turns that into an error at the layer
+    /// boundary
+    fn validate_input(&self, input: &Tensor) -> Result<(), Error> {
+        if input.ndim() != 4 {
+            return Err(Error::invalid_input("input tensor is not 4D"));
+        }
+        let channels = input.shape()[3];
+        let expected = self.input_shape[3];
+        if channels != expected {
+            return Err(Error::dimension_mismatch(expected, channels));
+        }
+        Ok(())
+    }
+
     /// Performs the depthwise convolution stage
     ///
     /// Carries no bias and no activation. Both belong to the pointwise stage that follows, so
@@ -316,24 +331,13 @@ impl SeparableConv2D {
             .expect("depthwise weights must be contiguous");
 
         let mut output = Array4::<f32>::zeros((batch_size, g.output.0, g.output.1, out_channels));
-        let flops =
-            2 * batch_size * out_channels * g.output.0 * g.output.1 * g.kernel.0 * g.kernel.1;
-        let row_len = g.output.1 * out_channels;
-        let out_flat = output.as_slice_mut().expect("output is contiguous");
-
-        // 1 task per (batch item, output row). Rows are disjoint, so this needs no merge
-        if flops >= naive_conv_parallel_min_flops() {
-            out_flat
-                .par_chunks_mut(row_len)
-                .enumerate()
-                .for_each(|(i, row)| {
-                    depthwise_forward_row(&g, src, ker, None, i / g.output.0, i % g.output.0, row)
-                });
-        } else {
-            for (i, row) in out_flat.chunks_mut(row_len).enumerate() {
-                depthwise_forward_row(&g, src, ker, None, i / g.output.0, i % g.output.0, row);
-            }
-        }
+        depthwise_forward(
+            &g,
+            src,
+            ker,
+            None,
+            output.as_slice_mut().expect("output is contiguous"),
+        );
 
         output.into_dyn()
     }
@@ -448,9 +452,7 @@ impl SeparableConv2D {
 
 impl Layer for SeparableConv2D {
     fn forward(&mut self, input: &Tensor) -> Result<Tensor, Error> {
-        if input.ndim() != 4 {
-            return Err(Error::invalid_input("input tensor is not 4D"));
-        }
+        self.validate_input(input)?;
 
         // Cache input for backpropagation
         self.input_cache = Some(input.clone());
@@ -469,9 +471,7 @@ impl Layer for SeparableConv2D {
 
     /// Inference forward (eval mode, writes no caches). See [`Layer::predict`]
     fn predict(&self, input: &Tensor) -> Result<Tensor, Error> {
-        if input.ndim() != 4 {
-            return Err(Error::invalid_input("input tensor is not 4D"));
-        }
+        self.validate_input(input)?;
 
         // Depthwise convolution (each channel independently), then pointwise (1x1) to combine
         let depthwise_output = self.depthwise_convolve(input);
@@ -519,8 +519,7 @@ impl Layer for SeparableConv2D {
         self.bias_gradients = Some(Array1::from_vec(pw_grads.bias_grad));
         let depthwise_grad = pw_grads.input_grad;
 
-        // Depthwise backward through the shared kernel, 1 task per batch item. This stage has
-        // no bias of its own, so backward discards the bias partial the shared kernel returns
+        // Depthwise backward through the shared driver
         let input_std = input.as_standard_layout();
         let src = input_std
             .as_slice()
@@ -534,35 +533,18 @@ impl Layer for SeparableConv2D {
             .as_slice()
             .expect("depthwise weights must be contiguous");
 
-        let flops =
-            2 * batch_size * g.out_channels() * g.output.0 * g.output.1 * g.kernel.0 * g.kernel.1;
-        let run = |b: usize| depthwise_item_gradients(&g, src, grad, ker, b);
-        let per_b: Vec<DepthwiseGradients> = if flops >= naive_conv_parallel_min_flops() {
-            (0..batch_size).into_par_iter().map(run).collect()
-        } else {
-            (0..batch_size).map(run).collect()
-        };
-
-        // Sum the weight partials in batch order, so the result does not depend on which
-        // branch above ran
-        let mut depthwise_weight_grads = vec![0.0f32; self.depthwise_weights.len()];
-        let mut input_gradients =
-            Vec::with_capacity(batch_size * g.input.0 * g.input.1 * g.channels);
-        for part in per_b {
-            for (acc, v) in depthwise_weight_grads.iter_mut().zip(part.weight) {
-                *acc += v;
-            }
-            input_gradients.extend(part.input);
-        }
+        // This stage has no bias of its own, so backward drops the bias field the shared driver
+        // returns
+        let dw_grads = depthwise_backward(&g, src, grad, ker, batch_size);
 
         self.depthwise_weight_gradients = Some(
-            Array4::from_shape_vec(self.depthwise_weights.raw_dim(), depthwise_weight_grads)
+            Array4::from_shape_vec(self.depthwise_weights.raw_dim(), dw_grads.weight)
                 .expect("depthwise weight gradient shape matches weights"),
         );
 
         Ok(Array4::from_shape_vec(
             (batch_size, g.input.0, g.input.1, g.channels),
-            input_gradients,
+            dw_grads.input,
         )
         .expect("input gradient shape matches input")
         .into_dyn())

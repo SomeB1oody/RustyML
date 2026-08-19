@@ -5,7 +5,7 @@ use crate::neural_network::Tensor;
 use crate::neural_network::layers::TrainingParameters;
 use crate::neural_network::layers::activation::Activation;
 use crate::neural_network::layers::conv_op_helpers::{
-    DepthwiseGeometry, DepthwiseGradients, depthwise_forward_row, depthwise_item_gradients,
+    DepthwiseGeometry, depthwise_backward, depthwise_forward,
 };
 use crate::neural_network::layers::convolution::PaddingType;
 use crate::neural_network::layers::convolution::validation::{
@@ -16,10 +16,8 @@ use crate::neural_network::layers::layer_weight::{DepthwiseConv2DLayerWeight, La
 use crate::neural_network::layers::shape_helpers::calculate_output_shape_2d;
 use crate::neural_network::layers::validation::validate_weight_shape;
 use crate::neural_network::traits::{Layer, ParamGrad};
-use crate::parallel_gates::naive_conv_parallel_min_flops;
 use ndarray::{Array1, Array4};
 use ndarray_rand::{RandomExt, rand_distr::Uniform};
-use rayon::prelude::*;
 use std::borrow::Cow;
 
 /// A 2D depthwise convolutional layer
@@ -355,25 +353,13 @@ impl DepthwiseConv2D {
         let bias = Some(self.bias.as_slice().expect("bias must be contiguous"));
 
         let mut output = Array4::<f32>::zeros((batch_size, g.output.0, g.output.1, out_channels));
-        let flops =
-            2 * batch_size * out_channels * g.output.0 * g.output.1 * g.kernel.0 * g.kernel.1;
-        let row_len = g.output.1 * out_channels;
-        let out_flat = output.as_slice_mut().expect("output is contiguous");
-
-        // 1 task per (batch item, output row). Output rows are disjoint, so this needs no halo
-        // and no merge. It keeps every core busy even at batch == 1
-        if flops >= naive_conv_parallel_min_flops() {
-            out_flat
-                .par_chunks_mut(row_len)
-                .enumerate()
-                .for_each(|(i, row)| {
-                    depthwise_forward_row(&g, src, ker, bias, i / g.output.0, i % g.output.0, row)
-                });
-        } else {
-            for (i, row) in out_flat.chunks_mut(row_len).enumerate() {
-                depthwise_forward_row(&g, src, ker, bias, i / g.output.0, i % g.output.0, row);
-            }
-        }
+        depthwise_forward(
+            &g,
+            src,
+            ker,
+            bias,
+            output.as_slice_mut().expect("output is contiguous"),
+        );
 
         self.activation.forward(&output.into_dyn())
     }
@@ -408,7 +394,6 @@ impl Layer for DepthwiseConv2D {
 
         let batch_size = input.shape()[0];
         let g = self.geometry(input.shape());
-        let out_channels = g.out_channels();
 
         let input_std = input.as_standard_layout();
         let src = input_std
@@ -420,39 +405,16 @@ impl Layer for DepthwiseConv2D {
             .expect("standard-layout array is contiguous");
         let ker = self.weights.as_slice().expect("weights must be contiguous");
 
-        let flops =
-            2 * batch_size * out_channels * g.output.0 * g.output.1 * g.kernel.0 * g.kernel.1;
-
-        let run = |b: usize| depthwise_item_gradients(&g, src, grad, ker, b);
-        let per_b: Vec<DepthwiseGradients> = if flops >= naive_conv_parallel_min_flops() {
-            (0..batch_size).into_par_iter().map(run).collect()
-        } else {
-            (0..batch_size).map(run).collect()
-        };
-
-        // Sum the weight and bias partials in batch order, so the result does not depend on
-        // which branch above ran
-        let mut weight_grads = vec![0.0f32; self.weights.len()];
-        let mut bias_grads = vec![0.0f32; out_channels];
-        let mut input_grads = Vec::with_capacity(batch_size * g.input.0 * g.input.1 * g.channels);
-        for part in per_b {
-            for (acc, v) in weight_grads.iter_mut().zip(part.weight) {
-                *acc += v;
-            }
-            for (acc, v) in bias_grads.iter_mut().zip(part.bias) {
-                *acc += v;
-            }
-            input_grads.extend(part.input);
-        }
+        let grads = depthwise_backward(&g, src, grad, ker, batch_size);
 
         self.weight_gradients = Some(
-            Array4::from_shape_vec(self.weights.raw_dim(), weight_grads)
+            Array4::from_shape_vec(self.weights.raw_dim(), grads.weight)
                 .expect("weight gradient shape matches weights"),
         );
-        self.bias_gradients = Some(Array1::from_vec(bias_grads));
+        self.bias_gradients = Some(Array1::from_vec(grads.bias));
 
         Ok(
-            Array4::from_shape_vec((batch_size, g.input.0, g.input.1, g.channels), input_grads)
+            Array4::from_shape_vec((batch_size, g.input.0, g.input.1, g.channels), grads.input)
                 .expect("input gradient shape matches input")
                 .into_dyn(),
         )
@@ -470,9 +432,15 @@ impl Layer for DepthwiseConv2D {
                 self.strides,
                 &self.padding,
             );
+            // `calculate_output_shape_2d` carries the input channel count through, which is
+            // right for a plain convolution. A depthwise convolution emits
+            // `channels * depth_multiplier` instead, so the last axis comes from the layer
             format!(
                 "({}, {}, {}, {})",
-                output_shape[0], output_shape[1], output_shape[2], output_shape[3]
+                output_shape[0],
+                output_shape[1],
+                output_shape[2],
+                self.channels * self.depth_multiplier
             )
         } else {
             String::from("Unknown")
