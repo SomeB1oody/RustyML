@@ -6,7 +6,7 @@
 
 use crate::error::Error;
 use crate::neural_network::layers::ParamCounts;
-use crate::neural_network::layers::activation::Activation;
+use crate::neural_network::layers::activation::{Activation, ActivationCache, ActivationInput};
 use crate::neural_network::layers::validation::start_build;
 use crate::neural_network::layers::{
     built_layer_shape_functions, no_trainable_parameters_layer_functions,
@@ -103,22 +103,21 @@ impl UnaryLayer for Sigmoid {
         // Large-magnitude inputs saturate to 0/1 by construction
         let output = Activation::Sigmoid.forward(input)?;
 
+        // The backward pass reads the output, so the cache holds a copy of it
         if ctx.is_training() {
-            ctx.push_cache("Sigmoid", output.clone());
+            ctx.push_cache(
+                "Sigmoid",
+                ActivationCache::new(ActivationInput::Output, output.clone()),
+            );
         }
 
         Ok(output)
     }
 
     fn backward(&self, grad_output: &Tensor, ctx: &mut Ctx) -> Result<Tensor, Error> {
-        let output: Tensor = ctx.pop_cache("Sigmoid")?;
-
-        // Sigmoid preserves shape, so gradient must match the cached output
-        if grad_output.shape() != output.shape() {
-            return Err(Error::shape_mismatch(output.shape(), grad_output.shape()));
-        }
+        let cache: ActivationCache = ctx.pop_cache("Sigmoid")?;
 
         // Sigmoid derivative is f(x) * (1 - f(x))
-        Activation::Sigmoid.backward(&output, grad_output)
+        Activation::Sigmoid.backward(&cache, grad_output)
     }
 }
