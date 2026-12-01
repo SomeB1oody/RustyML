@@ -1231,8 +1231,8 @@ impl SPNode {
 
         // Largest side length of this cell
         let mut max_width = 0.0_f64;
-        for d in 0..self.dim {
-            let w = 2.0 * self.half_width[d];
+        for &half_width in &self.half_width {
+            let w = 2.0 * half_width;
             if w > max_width {
                 max_width = w;
             }
