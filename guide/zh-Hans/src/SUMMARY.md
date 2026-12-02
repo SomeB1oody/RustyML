@@ -7,6 +7,7 @@
 - [监督学习](supervised.md)
 - [无监督学习](unsupervised.md)
 - [神经网络](neural-networks.md)
+- [图模型](graph-models.md)
 - [神经网络层](neural-network-layers.md)
 - [评估结果](evaluation.md)
 - [传统模型文件](model-files.md)

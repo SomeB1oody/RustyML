@@ -7,6 +7,7 @@
 - [Supervised learning](supervised.md)
 - [Unsupervised learning](unsupervised.md)
 - [Neural networks](neural-networks.md)
+- [Graph models](graph-models.md)
 - [Neural network layers](neural-network-layers.md)
 - [Evaluate results](evaluation.md)
 - [Classical model files](model-files.md)

@@ -49,6 +49,10 @@ name = "ml_unsupervised"
 path = "ml_unsupervised.rs"
 
 [[bin]]
+name = "nn_graph"
+path = "nn_graph.rs"
+
+[[bin]]
 name = "nn_regression"
 path = "nn_regression.rs"
 
