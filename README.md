@@ -26,10 +26,6 @@ It uses `ndarray` arrays and Rust numeric kernels.
 - **Network checkpoints**: save model arrays, then load them into a compatible built model. Checkpoints do not restore the optimizer or loss.
 - **Metrics**: regression, binary classification, multiclass classification, and clustering. Read each metric's input rules and score definition.
 
-Reset the global seed before repeating the same sequence of random operations.
-Other threads have separate seed streams.
-Some decomposition solvers use independent seeds.
-
 ## Installation
 
 Add RustyML to your `Cargo.toml`:
@@ -40,21 +36,7 @@ rustyml = "0.17.0"
 ndarray = "0.17"
 ```
 
-Disable default features to select individual modules:
-
-```toml,ignore
-# Everything (ml, nn, utils, metrics, math)
-rustyml = "0.17.0"
-
-# Just the neural-network framework
-rustyml = { version = "0.17.0", default-features = false, features = ["neural_network"] }
-
-# Just the evaluation metrics
-rustyml = { version = "0.17.0", default-features = false, features = ["metrics"] }
-
-# Show training progress bars in the terminal
-rustyml = { version = "0.17.0", features = ["show_progress"] }
-```
+See [User Guide - Installation](https://someb1oody.github.io/RustyML/en/installation.html#select-features) to select individual modules.
 
 **MSRV:** Rust 1.89+ (edition 2024).
 
@@ -129,74 +111,13 @@ fn main() {
 
 ### Graph Models
 
-A sequential model passes each layer's output to the next layer.
-`GraphBuilder` connects layer calls as nodes in a graph.
-A graph can have multiple inputs, multiple outputs, shared layers, and residual connections.
-The merge layers join branches: `Add`, `Subtract`, `Multiply`, `Average`, `Maximum`, `Minimum`, and `Concatenate`.
-
-```rust
-use rustyml::prelude::neural_network::*;
-use ndarray::Array;
-
-fn main() {
-    // 4 samples of 8 features, and 2 output values per sample
-    let x = Array::ones((4, 8)).into_dyn();
-    let y = Array::ones((4, 2)).into_dyn();
-
-    // A residual block: the input of the block reaches the sum and the hidden layer alike
-    let mut builder = GraphBuilder::new();
-    let input = builder.input(Shape::known(&[4, 8]));
-    let hidden = builder.add(Dense::new(8, Activation::ReLU).unwrap(), &[input]);
-    let sum = builder.add(Add::new(), &[input, hidden]);
-    let head = builder.add(Dense::new(2, Activation::Linear).unwrap(), &[sum]);
-    let mut model = builder.build(&[head]).unwrap();
-
-    model.compile(
-        SGD::new(0.01, 0.0, false, 0.0).unwrap(),
-        MeanSquaredError::new(),
-    );
-
-    // 1 tensor per inlet, and 1 target per outlet
-    model.fit(&[&x], &[&y], 10).unwrap();
-
-    let predictions = model.predict(&[&x]).unwrap();
-    println!("Predictions shape: {:?}", predictions[0].shape());
-}
-```
+See [User Guide - Graph Models](https://someb1oody.github.io/RustyML/en/graph-models.html).
 
 ### Evaluating a Model
 
-```rust
-use rustyml::metrics::*;
-use ndarray::array;
-
-fn main() {
-    // Pass the true labels before the predicted labels.
-    // Use hard 0.0/1.0 labels here. Use new_with_labels for other label pairs.
-    let y_true = array![1.0, 0.0, 0.0, 1.0, 1.0];
-    let y_pred = array![1.0, 0.0, 1.0, 1.0, 0.0];
-
-    // The arguments can use an owned array and a view.
-    let cm = ConfusionMatrix::new(&y_true, &y_pred.view());
-    println!("Accuracy: {:.3}", cm.accuracy());
-    println!("F1 score: {:.3}", cm.f1_score());
-}
-```
+See [User Guide - Evaluating Results](https://someb1oody.github.io/RustyML/en/evaluation.html).
 
 ## Modules
-
-The public modules group the API by task:
-
-- `machine_learning`: estimators for classification, regression, clustering, decomposition, and anomaly detection.
-- `neural_network`: layers, model builders, losses, optimizers, and checkpoints.
-- `utils`: preprocessing, label conversion, scalers, and dataset splits.
-- `metrics`: classification, regression, and clustering scores.
-- `math`: distance functions, matrix operations, and reductions.
-- `error`: shared error types and result aliases.
-- `random`: thread-local seed controls.
-- `traits`: common estimator contracts.
-- `tuning`: runtime thresholds for serial and parallel work.
-- `prelude`: grouped imports for public types and traits.
 
 See the [API reference](https://docs.rs/rustyml/latest/rustyml/).
 
@@ -230,10 +151,6 @@ Contributions are welcome. To help build the Rust ML library, you can:
 
 Please also review the [Code of Conduct](https://github.com/SomeB1oody/RustyML/blob/master/CODE_OF_CONDUCT.md).
 
-## Author
-
-SomeB1oody ([stanyin64@gmail.com](mailto:stanyin64@gmail.com))
-
 ## License
 
-The [MIT License](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE) covers this project. See the LICENSE file for details.
+This project uses [MIT License](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE).

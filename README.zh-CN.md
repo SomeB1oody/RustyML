@@ -10,7 +10,7 @@
 [![crates.io](https://img.shields.io/crates/v/rustyml.svg)](https://crates.io/crates/rustyml)
 [![ci](https://img.shields.io/github/actions/workflow/status/SomeB1oody/RustyML/ci.yml?branch=master&label=ci)](https://github.com/SomeB1oody/RustyML/actions/workflows/ci.yml)
 
-> 阅读 **[RustyML 使用指南](https://someb1oody.github.io/RustyML/zh-Hans/)**，获取 RustyML 的详细文档与教程。
+> 阅读 **[RustyML 使用指南](https://someb1oody.github.io/RustyML/zh-Hans/)**，查看使用说明和示例。
 
 ## 概述
 
@@ -26,10 +26,6 @@ RustyML 提供数据预处理、机器学习模型、神经网络和评估指标
 - **网络检查点**：保存模型数组，再将其加载到兼容的已构建模型中。检查点不恢复优化器或损失函数。
 - **评估指标**：回归、二分类、多分类和聚类。各指标的输入规则和分数定义见 API 文档。
 
-重复相同的随机操作序列前，请重置全局种子。
-其他线程有独立的种子流。
-部分分解求解器使用独立的种子。
-
 ## 安装
 
 在 `Cargo.toml` 中添加 RustyML：
@@ -40,21 +36,7 @@ rustyml = "0.17.0"
 ndarray = "0.17"
 ```
 
-关闭默认特性后，可单独选择所需模块：
-
-```toml,ignore
-# Everything (ml, nn, utils, metrics, math)
-rustyml = "0.17.0"
-
-# Just the neural-network framework
-rustyml = { version = "0.17.0", default-features = false, features = ["neural_network"] }
-
-# Just the evaluation metrics
-rustyml = { version = "0.17.0", default-features = false, features = ["metrics"] }
-
-# Show training progress bars in the terminal
-rustyml = { version = "0.17.0", features = ["show_progress"] }
-```
+如需单独启用模块，请参阅[使用指南中的安装说明](https://someb1oody.github.io/RustyML/zh-Hans/installation.html#选择-feature)。
 
 **最低支持 Rust 版本（MSRV）：** Rust 1.89+（edition 2024）。
 
@@ -129,74 +111,13 @@ fn main() {
 
 ### 图模型
 
-顺序模型将每层的输出传给下一层。
-`GraphBuilder` 将层调用连接为图节点。
-图模型支持多个输入、多个输出、共享层和残差连接。
-合并层负责汇合分支：`Add`、`Subtract`、`Multiply`、`Average`、`Maximum`、`Minimum` 和 `Concatenate`。
-
-```rust
-use rustyml::prelude::neural_network::*;
-use ndarray::Array;
-
-fn main() {
-    // 4 samples of 8 features, and 2 output values per sample
-    let x = Array::ones((4, 8)).into_dyn();
-    let y = Array::ones((4, 2)).into_dyn();
-
-    // A residual block: the input of the block reaches the sum and the hidden layer alike
-    let mut builder = GraphBuilder::new();
-    let input = builder.input(Shape::known(&[4, 8]));
-    let hidden = builder.add(Dense::new(8, Activation::ReLU).unwrap(), &[input]);
-    let sum = builder.add(Add::new(), &[input, hidden]);
-    let head = builder.add(Dense::new(2, Activation::Linear).unwrap(), &[sum]);
-    let mut model = builder.build(&[head]).unwrap();
-
-    model.compile(
-        SGD::new(0.01, 0.0, false, 0.0).unwrap(),
-        MeanSquaredError::new(),
-    );
-
-    // 1 tensor per inlet, and 1 target per outlet
-    model.fit(&[&x], &[&y], 10).unwrap();
-
-    let predictions = model.predict(&[&x]).unwrap();
-    println!("Predictions shape: {:?}", predictions[0].shape());
-}
-```
+参阅[使用指南中的图模型](https://someb1oody.github.io/RustyML/zh-Hans/graph-models.html)。
 
 ### 评估模型
 
-```rust
-use rustyml::metrics::*;
-use ndarray::array;
-
-fn main() {
-    // Pass the true labels before the predicted labels.
-    // Use hard 0.0/1.0 labels here. Use new_with_labels for other label pairs.
-    let y_true = array![1.0, 0.0, 0.0, 1.0, 1.0];
-    let y_pred = array![1.0, 0.0, 1.0, 1.0, 0.0];
-
-    // The arguments can use an owned array and a view.
-    let cm = ConfusionMatrix::new(&y_true, &y_pred.view());
-    println!("Accuracy: {:.3}", cm.accuracy());
-    println!("F1 score: {:.3}", cm.f1_score());
-}
-```
+参阅[使用指南中的评估结果](https://someb1oody.github.io/RustyML/zh-Hans/evaluation.html)。
 
 ## 模块
-
-公开模块按任务划分 API：
-
-- `machine_learning`：分类、回归、聚类、分解和异常检测模型。
-- `neural_network`：层、模型构建器、损失函数、优化器和检查点。
-- `utils`：预处理、标签转换、缩放器和数据集划分。
-- `metrics`：分类、回归和聚类指标。
-- `math`：距离函数、矩阵运算和归约。
-- `error`：共用的错误类型和结果别名。
-- `random`：线程本地种子控制。
-- `traits`：模型共用的接口。
-- `tuning`：串行与并行工作的运行时阈值。
-- `prelude`：公开类型和接口的分组导入。
 
 参见 [API 文档](https://docs.rs/rustyml/latest/rustyml/)。
 
@@ -230,10 +151,6 @@ RustyML 正在开发中。在 `1.0.0` 之前，次要版本更新仍可能更改
 
 也请阅读[行为准则](https://github.com/SomeB1oody/RustyML/blob/master/CODE_OF_CONDUCT.md)。
 
-## 作者
-
-SomeB1oody（[stanyin64@gmail.com](mailto:stanyin64@gmail.com)）
-
 ## 许可证
 
-本项目遵循 [MIT 许可证](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE)。详情请参阅 LICENSE 文件。
+本项目遵循 [MIT 许可证](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE)。
