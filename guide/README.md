@@ -44,7 +44,7 @@ The checker stores build files under `target/guide-check` unless `CARGO_TARGET_D
 
 ## Float tolerances and CI
 
-The main CI workflow checks examples on Linux and macOS for pushes and pull requests targeting `master`.
+The main CI workflow checks examples on Linux and macOS for pushes and pull requests targeting `main`.
 It also tests the output comparison rules.
 
 The checker uses a relative tolerance of `1e-6` for selected float output.

@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/RustyML/blob/master/README.zh-CN.md) | [English](https://github.com/SomeB1oody/RustyML/blob/master/README.md)
+[简体中文](https://github.com/SomeB1oody/RustyML/blob/main/README.zh-CN.md) | [English](https://github.com/SomeB1oody/RustyML/blob/main/README.md)
 
 # RustyML
 
@@ -6,9 +6,9 @@ A machine learning and deep learning library written in **pure Rust**.
 
 [![rustc](https://img.shields.io/badge/rustc-1.89%2B-brown)](https://www.rust-lang.org/)
 [![edition](https://img.shields.io/badge/edition-2024-orange)](https://doc.rust-lang.org/edition-guide/)
-[![License](https://img.shields.io/badge/License-MIT-green)](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green)](https://github.com/SomeB1oody/RustyML/blob/main/LICENSE)
 [![crates.io](https://img.shields.io/crates/v/rustyml.svg)](https://crates.io/crates/rustyml)
-[![ci](https://img.shields.io/github/actions/workflow/status/SomeB1oody/RustyML/ci.yml?branch=master&label=ci)](https://github.com/SomeB1oody/RustyML/actions/workflows/ci.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/SomeB1oody/RustyML/ci.yml?branch=main&label=ci)](https://github.com/SomeB1oody/RustyML/actions/workflows/ci.yml)
 
 > Read the **[RustyML User Guide](https://someb1oody.github.io/RustyML/en/)** for instructions and examples.
 
@@ -149,8 +149,8 @@ Contributions are welcome. To help build the Rust ML library, you can:
 3. Share feedback on the API design
 4. Improve the documentation and examples
 
-Please also review the [Code of Conduct](https://github.com/SomeB1oody/RustyML/blob/master/CODE_OF_CONDUCT.md).
+Please also review the [Code of Conduct](https://github.com/SomeB1oody/RustyML/blob/main/CODE_OF_CONDUCT.md).
 
 ## License
 
-This project uses [MIT License](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE).
+This project uses [MIT License](https://github.com/SomeB1oody/RustyML/blob/main/LICENSE).

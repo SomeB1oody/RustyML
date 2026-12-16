@@ -1,4 +1,4 @@
-[简体中文](https://github.com/SomeB1oody/RustyML/blob/master/README.zh-CN.md) | [English](https://github.com/SomeB1oody/RustyML/blob/master/README.md)
+[简体中文](https://github.com/SomeB1oody/RustyML/blob/main/README.zh-CN.md) | [English](https://github.com/SomeB1oody/RustyML/blob/main/README.md)
 
 # RustyML
 
@@ -6,9 +6,9 @@
 
 [![rustc](https://img.shields.io/badge/rustc-1.89%2B-brown)](https://www.rust-lang.org/)
 [![edition](https://img.shields.io/badge/edition-2024-orange)](https://doc.rust-lang.org/edition-guide/)
-[![License](https://img.shields.io/badge/License-MIT-green)](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green)](https://github.com/SomeB1oody/RustyML/blob/main/LICENSE)
 [![crates.io](https://img.shields.io/crates/v/rustyml.svg)](https://crates.io/crates/rustyml)
-[![ci](https://img.shields.io/github/actions/workflow/status/SomeB1oody/RustyML/ci.yml?branch=master&label=ci)](https://github.com/SomeB1oody/RustyML/actions/workflows/ci.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/SomeB1oody/RustyML/ci.yml?branch=main&label=ci)](https://github.com/SomeB1oody/RustyML/actions/workflows/ci.yml)
 
 > 阅读 **[RustyML 使用指南](https://someb1oody.github.io/RustyML/zh-Hans/)**，查看使用说明和示例。
 
@@ -149,8 +149,8 @@ RustyML 正在开发中。在 `1.0.0` 之前，次要版本更新仍可能更改
 3. 就 API 设计提供反馈
 4. 完善文档与示例
 
-也请阅读[行为准则](https://github.com/SomeB1oody/RustyML/blob/master/CODE_OF_CONDUCT.md)。
+也请阅读[行为准则](https://github.com/SomeB1oody/RustyML/blob/main/CODE_OF_CONDUCT.md)。
 
 ## 许可证
 
-本项目遵循 [MIT 许可证](https://github.com/SomeB1oody/RustyML/blob/master/LICENSE)。
+本项目遵循 [MIT 许可证](https://github.com/SomeB1oody/RustyML/blob/main/LICENSE)。
