@@ -9,11 +9,7 @@
 //! [`tree`], [`neighbors`],
 //! [`discriminant_analysis`], and
 //! [`ensemble`]. This module also re-exports every estimator,
-//! so it is reachable directly as `machine_learning::<Model>`. Supervised and unsupervised
-//! estimators implement the shared [`Fit`] /
-//! [`Predict`] traits. The dimensionality-reduction
-//! transformers implement [`Transform`] /
-//! [`FitTransform`].
+//! so it is reachable directly as `machine_learning::<Model>`.
 //!
 //! # Supervised learning
 //!
@@ -75,19 +71,12 @@
 //! [`neighbors`]: crate::machine_learning::neighbors
 //! [`discriminant_analysis`]: crate::machine_learning::discriminant_analysis
 //! [`ensemble`]: crate::machine_learning::ensemble
-//! [`Fit`]: crate::traits::Fit
-//! [`Predict`]: crate::traits::Predict
-//! [`Transform`]: crate::traits::Transform
-//! [`FitTransform`]: crate::traits::FitTransform
 //! [`DistanceCalculationMetric`]: crate::math::DistanceCalculationMetric
 //! [`RegularizationType`]: crate::machine_learning::types::RegularizationType
 //! [`KernelType`]: crate::machine_learning::types::KernelType
 //! [`Gamma`]: crate::machine_learning::types::Gamma
 
 pub use crate::math::DistanceCalculationMetric;
-/// The crate-wide estimator traits, re-exported here for convenience. Their canonical
-/// home is [`crate::traits`]
-pub use crate::traits::{Fit, FitTransform, Predict, Transform};
 pub use types::{Gamma, KernelType, RegularizationType};
 
 /// Clustering estimators: DBSCAN, K-means, and Mean Shift

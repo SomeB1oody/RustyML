@@ -1,4 +1,4 @@
-//! Row normalization through the estimator traits.
+//! Row normalization with the scaler interface.
 //!
 //! [`Normalizer`] stores a norm choice and the fitted feature count.
 //! Each transform computes row norms from its input and leaves rows with norms near 0 unchanged.

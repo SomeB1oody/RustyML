@@ -15,7 +15,7 @@
 //! // `use rustyml::prelude::metrics::*;`          for the metric functions.
 //! ```
 
-/// Prelude re-exports for the machine learning estimators, traits, and shared enums
+/// Prelude re-exports for the machine learning estimators and shared enums
 #[cfg(feature = "machine_learning")]
 pub mod machine_learning;
 /// Prelude re-exports for evaluation metrics
@@ -25,8 +25,7 @@ pub mod metrics;
 /// and models
 #[cfg(feature = "neural_network")]
 pub mod neural_network;
-/// Prelude re-exports for the utils module: preprocessing, dataset splitting, and shared
-/// estimator traits
+/// Prelude re-exports for the utils module: preprocessing and dataset splitting
 #[cfg(feature = "utils")]
 pub mod utils;
 

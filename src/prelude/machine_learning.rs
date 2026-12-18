@@ -1,9 +1,8 @@
 //! Common machine learning estimators and their configuration types.
 //!
-//! The exports include estimator traits, distance metrics, solvers, and model parameter types.
+//! The exports include distance metrics, solvers, and model parameter types.
 
 pub use crate::machine_learning::{DistanceCalculationMetric, RegularizationType};
-pub use crate::traits::{Fit, FitTransform, Predict, Transform};
 
 pub use crate::machine_learning::KernelType;
 pub use crate::machine_learning::clustering::{DBSCAN, KMeans, MeanShift, estimate_bandwidth};

@@ -35,9 +35,6 @@ pub mod standardize;
 /// Split datasets into training and test sets
 pub mod train_test_split;
 
-/// The crate-wide estimator traits, re-exported here for convenience. Their canonical
-/// home is [`crate::traits`]
-pub use crate::traits::{Fit, FitTransform, Predict, Transform};
 pub use label_encoding::{to_categorical, to_categorical_with_mapping, to_sparse_categorical};
 pub use normalize::{NormalizationAxis, NormalizationOrder, normalize};
 pub use scaler::{MaxAbsScaler, MinMaxScaler, Normalizer, RobustScaler, StandardScaler};

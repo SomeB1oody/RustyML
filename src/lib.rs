@@ -427,10 +427,6 @@ pub mod math;
 #[cfg(feature = "machine_learning")]
 pub mod machine_learning;
 
-/// Shared fit, predict, and transform traits for estimators and stateful preprocessing tools.
-#[cfg(any(feature = "machine_learning", feature = "utils"))]
-pub mod traits;
-
 /// Single-import re-export of the crate's most commonly used types, traits, and functions
 pub mod prelude;
 
