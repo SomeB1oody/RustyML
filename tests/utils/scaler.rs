@@ -5,7 +5,6 @@
 use crate::common::assert_allclose;
 use ndarray::{Array2, array};
 use rustyml::error::Error;
-use rustyml::traits::{Fit, FitTransform, Transform};
 use rustyml::utils::normalize::{NormalizationAxis, NormalizationOrder, normalize};
 use rustyml::utils::standardize::{StandardizationAxis, standardize};
 use rustyml::utils::{MaxAbsScaler, MinMaxScaler, Normalizer, RobustScaler, StandardScaler};
@@ -254,23 +253,6 @@ fn test_single_sample_fit() {
     assert_allclose(scaler.get_mean().unwrap(), &array![5.0, -2.0], 1e-12);
     assert_allclose(scaler.get_scale().unwrap(), &array![1.0, 1.0], 1e-12);
     assert_eq!(scaler.get_n_samples_seen(), 1);
-}
-
-/// The scaler is usable through the shared `Fit` / `Transform` / `FitTransform` traits
-#[test]
-fn test_scaler_through_shared_traits() {
-    let x_train = array![[1.0, 100.0], [2.0, 150.0], [3.0, 200.0]];
-    let x_test = array![[4.0, 250.0]];
-
-    let mut scaler = StandardScaler::new();
-    Fit::fit(&mut scaler, &x_train).unwrap();
-    let by_trait = Transform::transform(&scaler, &x_test).unwrap();
-    let by_method = scaler.transform(&x_test).unwrap();
-    assert_eq!(by_trait, by_method);
-
-    let mut other = StandardScaler::new();
-    let fitted = FitTransform::fit_transform(&mut other, &x_train).unwrap();
-    assert_eq!(fitted.dim(), (3, 2));
 }
 
 /// A fitted scaler survives a save/load round trip and keeps transforming identically
@@ -827,58 +809,6 @@ fn test_normalizer_errors() {
     }
 }
 
-/// Every scaler in the family is usable through `Fit` / `Transform` / `FitTransform`
-#[test]
-fn test_scaler_family_through_shared_traits() {
-    let x = array![[1.0, 10.0], [2.0, 20.0], [3.0, 30.0]];
-
-    let mut standard = StandardScaler::new();
-    Fit::fit(&mut standard, &x).unwrap();
-    assert_eq!(
-        Transform::transform(&standard, &x).unwrap(),
-        standard.transform(&x).unwrap()
-    );
-
-    let mut min_max = MinMaxScaler::new();
-    Fit::fit(&mut min_max, &x).unwrap();
-    assert_eq!(
-        Transform::transform(&min_max, &x).unwrap(),
-        min_max.transform(&x).unwrap()
-    );
-    assert_eq!(
-        FitTransform::fit_transform(&mut MinMaxScaler::new(), &x)
-            .unwrap()
-            .dim(),
-        (3, 2)
-    );
-
-    let mut max_abs = MaxAbsScaler::new();
-    Fit::fit(&mut max_abs, &x).unwrap();
-    assert_eq!(
-        Transform::transform(&max_abs, &x).unwrap(),
-        max_abs.transform(&x).unwrap()
-    );
-    assert_eq!(
-        FitTransform::fit_transform(&mut MaxAbsScaler::new(), &x)
-            .unwrap()
-            .dim(),
-        (3, 2)
-    );
-
-    let mut normalizer = Normalizer::default();
-    Fit::fit(&mut normalizer, &x).unwrap();
-    assert_eq!(
-        Transform::transform(&normalizer, &x).unwrap(),
-        normalizer.transform(&x).unwrap()
-    );
-    assert_eq!(
-        FitTransform::fit_transform(&mut Normalizer::default(), &x)
-            .unwrap()
-            .dim(),
-        (3, 2)
-    );
-}
-
 /// Reproduces the worked example from scikit-learn's `RobustScaler` documentation
 #[test]
 fn test_robust_matches_scikit_learn_reference() {
@@ -1129,23 +1059,4 @@ fn test_robust_errors() {
         Error::EmptyInput(_) => {}
         other => panic!("expected EmptyInput, got {other:?}"),
     }
-}
-
-/// RobustScaler is usable through the shared traits like the rest of the family
-#[test]
-fn test_robust_through_shared_traits() {
-    let x = array![[1.0, 10.0], [2.0, 20.0], [3.0, 30.0], [4.0, 40.0]];
-
-    let mut scaler = RobustScaler::new();
-    Fit::fit(&mut scaler, &x).unwrap();
-    assert_eq!(
-        Transform::transform(&scaler, &x).unwrap(),
-        scaler.transform(&x).unwrap()
-    );
-    assert_eq!(
-        FitTransform::fit_transform(&mut RobustScaler::new(), &x)
-            .unwrap()
-            .dim(),
-        (4, 2)
-    );
 }

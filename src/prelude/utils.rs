@@ -1,8 +1,7 @@
 //! Preprocessing functions, stateful scalers, and dataset split functions.
 //!
-//! The exports also include the shared estimator traits and axis or norm selectors.
+//! The exports also include axis and norm selectors.
 
-pub use crate::traits::{Fit, FitTransform, Predict, Transform};
 pub use crate::utils::label_encoding::{
     to_categorical, to_categorical_with_mapping, to_sparse_categorical,
 };

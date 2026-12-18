@@ -4,6 +4,12 @@ This file records significant changes by version after 2025-3-24.
 
 See [SomeB1oody/RustyML](https://github.com/SomeB1oody/RustyML) for more information.
 
+## [Unreleased]
+
+### Removed
+
+- **Breaking: the `traits` module and its `Fit`, `Predict`, `Transform`, and `FitTransform` traits.** The re-exports in `machine_learning`, `utils`, and both preludes are also removed. Each trait implementation only forwarded to the inherent method of the same name, so call `model.fit(..)`, `model.predict(..)`, `model.transform(..)`, and `model.fit_transform(..)` directly.
+
 ## [v0.17.0] - 2026-10-27
 
 ### Added

@@ -2,10 +2,6 @@
 //!
 //! [`PCA`] provides linear dimensionality reduction. [`KernelPCA`] provides kernel dimensionality reduction.
 //! Both models fit components from training samples and transform new samples with those components.
-//!
-//! [`Fit`]: crate::traits::Fit
-//! [`Transform`]: crate::traits::Transform
-//! [`FitTransform`]: crate::traits::FitTransform
 
 pub use crate::machine_learning::{Gamma, KernelType};
 
