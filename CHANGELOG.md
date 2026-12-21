@@ -9,6 +9,7 @@ See [SomeB1oody/RustyML](https://github.com/SomeB1oody/RustyML) for more informa
 ### Removed
 
 - **Breaking: the `traits` module and its `Fit`, `Predict`, `Transform`, and `FitTransform` traits.** The re-exports in `machine_learning`, `utils`, and both preludes are also removed. Each trait implementation only forwarded to the inherent method of the same name, so call `model.fit(..)`, `model.predict(..)`, `model.transform(..)`, and `model.fit_transform(..)` directly.
+- **Breaking: `utils::Normalizer`.** It held no fitted statistics, and its `fit` stored only the feature count. Call `normalize(&x, NormalizationAxis::Row, order)` for the same result. `NormalizationOrder` no longer implements `Serialize` and `Deserialize`.
 
 ## [v0.17.0] - 2026-10-27
 

@@ -1,13 +1,12 @@
 //! Integration tests for the `rustyml::utils::scaler` family (`StandardScaler`,
-//! `MinMaxScaler`, `MaxAbsScaler`, `RobustScaler`, and `Normalizer`), covering the
+//! `MinMaxScaler`, `MaxAbsScaler`, and `RobustScaler`), covering the
 //! fit/transform contract, incremental fitting, persistence, and the error paths
 
 use crate::common::assert_allclose;
 use ndarray::{Array2, array};
 use rustyml::error::Error;
-use rustyml::utils::normalize::{NormalizationAxis, NormalizationOrder, normalize};
 use rustyml::utils::standardize::{StandardizationAxis, standardize};
-use rustyml::utils::{MaxAbsScaler, MinMaxScaler, Normalizer, RobustScaler, StandardScaler};
+use rustyml::utils::{MaxAbsScaler, MinMaxScaler, RobustScaler, StandardScaler};
 
 /// The fitted statistics are the population mean and standard deviation per feature
 #[test]
@@ -697,115 +696,6 @@ fn test_max_abs_errors() {
     {
         Error::NonFinite(_) => {}
         other => panic!("expected NonFinite, got {other:?}"),
-    }
-}
-
-/// Each row is scaled to unit norm under the configured order
-#[test]
-fn test_normalizer_orders() {
-    let x = array![[3.0, 4.0]];
-
-    let l2 = Normalizer::default().fit_transform(&x).unwrap();
-    assert_allclose(&l2, &array![[0.6, 0.8]], 1e-12);
-
-    let l1 = Normalizer::new(NormalizationOrder::L1)
-        .unwrap()
-        .fit_transform(&x)
-        .unwrap();
-    assert_allclose(&l1, &array![[3.0 / 7.0, 4.0 / 7.0]], 1e-12);
-
-    let max = Normalizer::new(NormalizationOrder::Max)
-        .unwrap()
-        .fit_transform(&x)
-        .unwrap();
-    assert_allclose(&max, &array![[0.75, 1.0]], 1e-12);
-
-    let lp = Normalizer::new(NormalizationOrder::Lp(3.0))
-        .unwrap()
-        .fit_transform(&x)
-        .unwrap();
-    let expected = normalize(&x, NormalizationAxis::Row, NormalizationOrder::Lp(3.0)).unwrap();
-    assert_eq!(lp, expected);
-}
-
-/// The normalizer agrees with the free function on the Row axis
-#[test]
-fn test_normalizer_matches_free_function() {
-    let x = array![[3.0, 4.0], [1.0, 2.0], [0.0, 0.0]];
-
-    let by_object = Normalizer::default().fit_transform(&x).unwrap();
-    let by_function = normalize(&x, NormalizationAxis::Row, NormalizationOrder::L2).unwrap();
-
-    assert_eq!(by_object, by_function);
-}
-
-/// Rows are scaled independently, so batching cannot change a row's result
-#[test]
-fn test_normalizer_is_batch_independent() {
-    let x = array![[3.0, 4.0], [1.0, 1.0], [0.0, 5.0]];
-
-    let mut normalizer = Normalizer::default();
-    normalizer.fit(&x.slice(ndarray::s![0..1, ..])).unwrap();
-
-    let whole = normalizer.transform(&x).unwrap();
-    for (i, row) in x.rows().into_iter().enumerate() {
-        let single = normalizer
-            .transform(&row.to_owned().insert_axis(ndarray::Axis(0)))
-            .unwrap();
-        assert_eq!(whole.row(i).to_owned(), single.row(0).to_owned());
-    }
-}
-
-/// A row filled with 0 has no direction and is left exactly as-is
-#[test]
-fn test_normalizer_zero_row() {
-    let x = array![[3.0, 4.0], [0.0, 0.0]];
-
-    let z = Normalizer::default().fit_transform(&x).unwrap();
-
-    assert_allclose(&z.row(1).to_owned(), &array![0.0, 0.0], 1e-12);
-}
-
-/// A fitted Normalizer survives a save/load round trip, keeping its order
-#[test]
-fn test_normalizer_save_and_load() {
-    let x = array![[3.0, 4.0], [1.0, 2.0]];
-
-    let mut normalizer = Normalizer::new(NormalizationOrder::Lp(3.0)).unwrap();
-    let expected = normalizer.fit_transform(&x).unwrap();
-
-    let path = std::env::temp_dir().join("rustyml_normalizer_round_trip.bin");
-    let path = path.to_str().unwrap();
-    normalizer.save_to_path(path).unwrap();
-    let loaded = Normalizer::load_from_path(path).unwrap();
-    std::fs::remove_file(path).unwrap();
-
-    assert_eq!(loaded.get_order(), NormalizationOrder::Lp(3.0));
-    assert_eq!(loaded.get_n_features(), Some(2));
-    assert_eq!(loaded.transform(&x).unwrap(), expected);
-}
-
-/// Normalizer error paths
-#[test]
-fn test_normalizer_errors() {
-    match Normalizer::new(NormalizationOrder::Lp(-1.0)).unwrap_err() {
-        Error::InvalidParameter { name, .. } => assert_eq!(name, "p"),
-        other => panic!("expected InvalidParameter, got {other:?}"),
-    }
-
-    match Normalizer::default().transform(&array![[1.0]]).unwrap_err() {
-        Error::NotFitted(model) => assert_eq!(model, "Normalizer"),
-        other => panic!("expected NotFitted, got {other:?}"),
-    }
-
-    let mut normalizer = Normalizer::default();
-    normalizer.fit(&array![[1.0, 2.0]]).unwrap();
-    match normalizer.transform(&array![[1.0]]).unwrap_err() {
-        Error::DimensionMismatch { expected, found } => {
-            assert_eq!(expected, 2);
-            assert_eq!(found, 1);
-        }
-        other => panic!("expected DimensionMismatch, got {other:?}"),
     }
 }
 
