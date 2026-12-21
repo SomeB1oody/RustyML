@@ -37,6 +37,6 @@ pub mod train_test_split;
 
 pub use label_encoding::{to_categorical, to_categorical_with_mapping, to_sparse_categorical};
 pub use normalize::{NormalizationAxis, NormalizationOrder, normalize};
-pub use scaler::{MaxAbsScaler, MinMaxScaler, Normalizer, RobustScaler, StandardScaler};
+pub use scaler::{MaxAbsScaler, MinMaxScaler, RobustScaler, StandardScaler};
 pub use standardize::{StandardizationAxis, standardize};
 pub use train_test_split::{TrainTestSplit, train_test_split, train_test_split_stratified};

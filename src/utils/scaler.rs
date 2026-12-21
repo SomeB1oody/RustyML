@@ -1,7 +1,6 @@
 //! Stateful scalers for 2D feature matrices.
 //!
 //! Feature scalers store training statistics and reuse them for later transforms.
-//! `Normalizer` instead scales each row by its own norm and stores only the feature count.
 //! Shared helpers check matrices, compute column statistics, and apply row transforms.
 
 use crate::error::Error;
@@ -13,8 +12,6 @@ use rayon::iter::{IntoParallelIterator, ParallelIterator};
 pub mod max_abs_scaler;
 /// Scale features to a `[0, 1]` (or custom) range
 pub mod min_max_scaler;
-/// Scale each sample to unit norm
-pub mod normalizer;
 /// Scale features by their median and interquartile range, resisting outliers
 pub mod robust_scaler;
 /// Standardize features to mean 0 and variance 1
@@ -22,7 +19,6 @@ pub mod standard_scaler;
 
 pub use max_abs_scaler::MaxAbsScaler;
 pub use min_max_scaler::MinMaxScaler;
-pub use normalizer::Normalizer;
 pub use robust_scaler::RobustScaler;
 pub use standard_scaler::StandardScaler;
 

@@ -11,7 +11,7 @@ mod common;
 mod label_encoding;
 /// Tests for the stateless `normalize` function across axes and norm orders
 mod normalize;
-/// Tests for `StandardScaler`, `MinMaxScaler`, `MaxAbsScaler`, `RobustScaler`, and `Normalizer`
+/// Tests for `StandardScaler`, `MinMaxScaler`, `MaxAbsScaler`, and `RobustScaler`
 mod scaler;
 /// Tests for the stateless `standardize` function across axes
 mod standardize;
